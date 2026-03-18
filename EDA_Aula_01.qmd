@@ -1,0 +1,114 @@
+---
+title: "Aula EDA 01 - "
+subtitle: "Analise de Dados"
+author: "Alan C. Echer"
+date: "`r Sys.Date()`"
+format:
+  html: 
+    theme: darkly
+    toc: true
+    number-sections: true
+    fig-cap-location: bottom
+    echo: true
+    code-copy: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{r}
+library(ggplot2)
+library(tidyverse)
+library(summarytools)
+```
+
+```{r}
+billboard |> View()
+```
+
+```{r}
+dim(billboard)
+```
+
+```{r}
+billboard_long <- billboard |>
+  pivot_longer(
+    cols = starts_with("wk"),
+    names_to = "semana",
+    values_to = "posicao",
+    values_drop_na = TRUE
+  ) |>
+  mutate(
+    semana = parse_number(semana)
+  )
+
+billboard_long |> View()
+```
+
+```{r}
+song <- billboard_long |>
+  filter(semana > 40) |>
+  distinct(track) |>
+  head(3) |> #tible
+  pull(track) #extrair somente valores
+  
+billboard_long |>
+  filter(track %in% song) |>
+  ggplot(aes(x = semana, y = posicao, group = track, colour = track)) +
+  geom_line(alpha = 0.25)
+  scale_y_reverse()
+  theme_minimal()
+```
+
+# Tarefa terminar de ler o capitulo 5 e 9 e 10 e exercicios
+
+```{r}
+who2 |> View()
+```
+
+```{r}
+who2 |>
+  pivot_longer(
+    cols = !(country:year),
+    names_to = c("diagnostico", "genero", "faixa_etaria"),
+    names_sep = "_",
+    values_to = "contagem"
+  ) |>
+  filter(!is.na(contagem)) |>
+  View()
+```
+
+```{r}
+household |> View()
+```
+
+```{r}
+household |>
+  pivot_longer(
+    cols = !family,
+    names_to = c(".value", "child"),
+    names_sep = "_",
+    values_drop_na = TRUE
+  ) |>
+  View()
+```
+
+```{r}
+cms_patient_experience |> View()
+```
+
+```{r}
+cms_patient_experience |>
+  distinct(measure_cd, measure_title) |>
+  View()
+```
+
+```{r}
+cms_patient_experience |>
+  pivot_wider(
+    names_from = measure_cd,
+    values_from = prf_rate,
+    id_cols = starts_with("org")
+  ) |> View()
+```
