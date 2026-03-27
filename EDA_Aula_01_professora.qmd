@@ -1,0 +1,207 @@
+---
+title: "Aula 1 - Análise Exploratória de Dados"
+subtitle: "MBA Estatística para Ciência de Dados"
+author: "Edneide Ramalho"
+date: "`r format(Sys.time(), '%d/%B/%Y')`"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    echo: true
+    code-copy: true
+editor_options: 
+  chunk_output_type: console
+---
+
+```{r}
+#| include: false
+knitr::opts_chunk$set(
+  warning = FALSE,
+  message = FALSE
+)
+```
+
+# Pacotes
+
+```{r}
+library(tidyverse)
+library(palmerpenguins)
+library(ggthemes)
+library(nycflights13)
+library(skimr)
+library(readr)
+library(gt)
+library(corrplot)
+library(GGally)
+library(summarytools)
+library(gtsummary)
+library(rstatix)
+library(patchwork)
+library(tidyr)
+```
+
+# Limpeza de dados (data wrangling)
+
+tidy data -\> dados organizados
+
+Dois verbos/funções: - pivot_longer() - pivot_wider()
+
+## pivot_longer()
+
+```{r}
+billboard |> View()
+```
+
+```{r}
+# ?pivot_longer()
+```
+
+```{r}
+# Dimensão da base de dados inicial
+dim(billboard)
+```
+
+```{r}
+billboard_long1 <- billboard |> 
+  pivot_longer(
+    cols = starts_with("wk"),
+    names_to = "semana",
+    values_to = "posicao",
+    values_drop_na = TRUE
+  ) 
+
+billboard_long |> View()
+```
+
+```{r}
+# Visualização 
+billboard_long1 |> 
+  ggplot(aes(x = semana, y = posicao, group = track)) +
+  geom_line(alpha = 0.25) +
+  scale_y_reverse()
+```
+
+-   A visualização não fica clara!
+-   Duas opções: transformar a semana em fator, ou em número.
+
+```{r}
+billboard_long2 <- billboard |> 
+  pivot_longer(
+    cols = starts_with("wk"),
+    names_to = "semana",
+    values_to = "posicao",
+    values_drop_na = TRUE
+  ) |> 
+  mutate(
+    semana = parse_number(semana)
+  )
+```
+
+-   Refazendo o gráfico:
+
+```{r}
+billboard_long2 |> 
+  ggplot(aes(x = semana, y = posicao, group = track)) +
+  geom_line(alpha = 0.25) +
+ # scale_y_reverse() +
+  theme_minimal()
+```
+
+-   Escolhendo uma música:
+
+```{r}
+# Músicas que ficaram no Top 100 por mais de 40 semanas
+song <- billboard_long2 |> 
+  filter(semana > 40) |> 
+  distinct(track) |> 
+  head(3) |>  
+  pull(track) # extrair somente os valores / deixa de ser tabela
+
+song
+```
+
+```{r}
+billboard_long2 |>
+  filter(track %in% song) |> 
+  ggplot(aes(x = semana, y = posicao, group = track, 
+             colour = track)) +
+  geom_line(alpha = 0.25) +
+  scale_y_reverse() +
+  theme_minimal() 
+```
+
+## Muitas variáveis em nomes de colunas
+
+```{r}
+who2 |> View()
+```
+
+-   Casos de tuberculose
+-   sp_m_014:
+    -   sp/rel/ep: metódo de diagnostico
+    -   m/f: male/female
+    -   014: faixa etária
+
+```{r}
+who2 |> 
+  pivot_longer(
+    cols = !(country:year),
+    names_to = c("diagnostico", "genero", "faixa_etaria"),
+    names_sep = "_",
+    values_to = "contagem"
+  ) |> 
+  filter(!is.na(contagem)) |> 
+  View()
+```
+
+## Dados e nomes de variáveis no cabeçalho das colunas
+
+```{r}
+household |> 
+  View()
+```
+
+```{r}
+household |> 
+  pivot_longer(
+    cols = !family,
+    names_to = c(".value", "child"),
+    names_sep = "_",
+    values_drop_na =  TRUE
+  ) |>
+  mutate(
+    crianca = parse_number(child)
+  ) |> 
+  View()
+```
+
+## pivot_wider()
+
+```{r}
+cms_patient_experience |> View()
+```
+
+```{r}
+# valores únicos da pesquisa de satisfação
+cms_patient_experience |> 
+  distinct(measure_cd, measure_title) |> View()
+```
+
+```{r}
+cms_patient_experience |> 
+  pivot_wider(
+    names_from = measure_cd,
+    values_from = prf_rate
+  ) |> View()
+```
+
+-   Organizando melhor os dados:
+
+```{r}
+cms_patient_experience |> 
+  pivot_wider(
+    id_cols = starts_with("org"),
+    names_from = measure_cd,
+    values_from = prf_rate
+  ) |> View()
+```

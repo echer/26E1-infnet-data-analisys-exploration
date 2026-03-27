@@ -1,6 +1,6 @@
 ---
-title: "Aula EDA 01 - "
-subtitle: "Analise de Dados"
+title: "Aula EDA 01 - Analise Exploratoria"
+subtitle: "MBA Estatistica para Ciencia de Dados"
 author: "Alan C. Echer"
 date: "`r Sys.Date()`"
 format:
@@ -18,9 +18,20 @@ execute:
 ---
 
 ```{r}
-library(ggplot2)
 library(tidyverse)
+library(palmerpenguins)
+library(ggthemes)
+library(nycflights13)
+library(skimr)
+library(readr)
+library(gt)
+library(corrplot)
+library(GGally)
 library(summarytools)
+library(gtsummary)
+library(rstatix)
+library(patchwork)
+library(tidyr)
 ```
 
 ```{r}
@@ -111,4 +122,27 @@ cms_patient_experience |>
     values_from = prf_rate,
     id_cols = starts_with("org")
   ) |> View()
+```
+
+```{r}
+library(tidyverse)
+```
+
+```{r}
+table1 |>
+  mutate(rate = cases / population * 10000)
+  |> View()
+```
+
+```{r}
+table1 |>
+  group_by(year) |>
+  summarise(total_cases = sum(cases))
+```
+
+```{r}
+ggplot(table1, aes(x = year, y = cases)) +
+  geom_line(aes(group = country), color = "grey50") +
+  geom_point(aes(color = country, shape = country)) +
+  scale_x_continuous(breaks = c(1999, 2000)) 
 ```
