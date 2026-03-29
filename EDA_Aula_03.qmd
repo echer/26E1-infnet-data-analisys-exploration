@@ -1,0 +1,301 @@
+---
+title: "Aula EDA 03 - "
+subtitle: "MBA Estatistica para Ciencia de Dados"
+author: "Alan C. Echer"
+date: "`r Sys.Date()`"
+format:
+  html: 
+    theme: darkly
+    toc: true
+    number-sections: true
+    fig-cap-location: bottom
+    echo: true
+    code-copy: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+# Pacotes
+
+```{r}
+library(tidyverse)
+library(skimr)
+library(gt)
+library(corrplot)
+library(GGally)
+library(summarytools)
+library(gtsummary)
+library(rstatix)
+library(patchwork)
+library(janitor)
+library(naniar)
+library(visdat)
+library(DataExplorer)
+library(scales)
+library(knitr)
+library(kableExtra)
+```
+
+# Dados
+
+```{r}
+library(readr)
+ames <- read_csv("data/AmesHousing.csv") |>
+  clean_names()
+#View(ames)
+```
+
+# Contexto do problema
+
+Nesta etapa vamos executar a limpeza de dados e análise univariada focando na variável do preço dos imóveis.
+
+# Limpeza dos dados
+
+## Investigação inicial (tipos de variáveis)
+
+```{r}
+ames |>
+  summarise(across(everything(), class)) |>
+  pivot_longer(
+    everything(), 
+    names_to = "variavel" , 
+    values_to = "tipo") |>
+  count(tipo, sort = TRUE) |>
+  kbl(col.names = c("Tipo", "Quantidade"), align = "lr") |>
+  kable_styling(
+    bootstrap_options = c("striped", "hover"),
+    full_width = FALSE
+  )
+```
+
+## Visão geral dos dados
+
+```{r}
+#skim(ames)
+```
+
+# Valores Ausentes (NAs)
+
+```{r}
+vis_miss(ames, sort_miss = TRUE) +
+  labs(title = "Valores ausentes no Ames Housing",
+       subtitle = "ORdenado por proporção de missings") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 7))
+  
+```
+
+# Tabela com proporção de NAs por variável
+
+```{r}
+na_summary <- ames |>
+  summarise(across(everything(), ~ mean(is.na(.)))) |>
+  pivot_longer(everything(), names_to = "variavel", 
+               values_to = "pct_na") |>
+  filter(pct_na > 0) |>
+  arrange(desc(pct_na)) |>
+  mutate(pct_na_fmt = percent(pct_na, accuracy = 0.1))
+
+na_summary |>
+  kbl(col.names = c("Variável", "% NA", "% Formatado"),
+      align = "lrr",
+      caption = "Variáveis com valores ausentes") |>
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE) |>
+  row_spec(which(na_summary$pct_na > 0.4), background = "#FAECE7")
+```
+
+```{r}
+na_summary |>
+  slice_max(pct_na, n = 15) |>
+  ggplot(aes(x = reorder(variavel,pct_na), y = pct_na))+
+  geom_col(fill = "#C04828", alpha = 0.85, width = 0.7)+
+  geom_text(aes(label = pct_na_fmt), hjust = -0.15, size=3.2)+
+  coord_flip()+
+  scale_y_continuous(labels = percent_format(), limits = c(0, 1.1), expand=c(0,0))+
+  labs(title = "Proporção de valores ausentes",
+       subtitle = "Top 15 variaveis com mais NAs",
+       x = NULL,
+       y = "% de NAs")+
+  theme_minimal(base_size = 12)+
+  theme(plot.title = element_text(face = "bold"), panel.grid.major.y = element_blank())
+```
+
+-   `pool_qc`: NA = Sem Piscina
+
+-   `misc_feature`: NA = Sem caracteristica
+
+-   `alley`: NA = Sem acesso pelo beco
+
+-   `fence`: NA = Sem cerca
+
+-   `fireplace_qu`: NA = Sem lareira
+
+-   `lot_frontage`: NA = não tenho informação
+
+# Tratamento de NAs
+
+```{r}
+# NAs semanticos -> categorias "Nenhum" -> "None" 
+ames_clean <- ames |>
+  mutate(across(
+    c(pool_qc, 
+      misc_feature, 
+      alley, 
+      fence, 
+      fireplace_qu, 
+      garage_type, 
+      garage_finish, 
+      garage_qual, 
+      garage_cond, 
+      bsmt_qual, 
+      bsmt_cond,
+      bsmt_exposure, 
+      bsmt_fin_type_1, 
+      bsmt_fin_type_2, 
+      mas_vnr_type),
+    ~ replace_na(.,"None"))) |>
+  
+  mutate(across(
+    c(garage_yr_blt, 
+      garage_area, 
+      garage_cars, 
+      bsmt_fin_sf_1, 
+      bsmt_fin_sf_2, 
+      bsmt_unf_sf, 
+      total_bsmt_sf, 
+      bsmt_full_bath, 
+      bsmt_half_bath, 
+      mas_vnr_area), 
+    ~ replace_na(., 0))) |>
+  
+  mutate(electrical = replace_na(electrical, names(sort(table(electrical), decreasing = TRUE))[1])) |>
+
+
+  group_by(neighborhood) |>
+  mutate(
+    lot_frontage = if_else(
+      is.na(lot_frontage),
+      median(lot_frontage, na.rm = TRUE),
+      lot_frontage
+    )
+  ) |>
+  ungroup()
+
+#ames_clean |> View()
+```
+
+```{r}
+# Situação atual depois do preenchimento de NAs
+# Mapa visual de NAs
+vis_miss(ames_clean, sort_miss = TRUE) +
+  labs(title = "Valores ausentes no Ames Housing",
+       subtitle = "ORdenado por proporção de missings") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 7))
+```
+
+```{r}
+ames_clean |>
+  is.na() |>
+  sum()
+```
+
+```{r}
+# no exercicio da professora ficaram 3 linhas apenas e no meu 83
+# vou dropar entao as 83 linhas com NAs
+ames_clean <- ames_clean |>
+  drop_na()
+```
+
+```{r}
+# Mapa visual de NAs
+vis_miss(ames_clean, sort_miss = TRUE) +
+  labs(title = "Valores ausentes no Ames Housing",
+       subtitle = "ORdenado por proporção de missings") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 7))
+```
+
+# Tipagem de Variáveis
+
+## Numéricas
+
+```{r}
+ames_clean |>
+  select(where(is.numeric)) |>
+  glimpse()
+```
+
+-   Mês e ano de venda: fator
+
+-   Overall Qual, Overall Cond: fator
+
+-   MS Sub Class: fator
+
+```{r}
+ames_clean <- ames_clean |>
+  mutate(
+    mo_sold = factor(mo_sold, levels=1:12, labels = month.abb),
+    yr_sold = factor(yr_sold),
+    overall_qual = factor(overall_qual, levels=1:10, ordered = TRUE),
+    overall_cond = factor(overall_cond, levels=1:10, ordered = TRUE),
+    ms_sub_class = factor(ms_sub_class)
+ )
+```
+
+## Verificar os tipos de variáveis
+
+```{r}
+ames_clean |>
+  select(mo_sold, yr_sold, overall_qual, overall_cond, ms_sub_class) |>
+  glimpse()
+```
+
+## Detecção de Outliers
+
+```{r}
+ames_clean |>
+  ggplot(aes(y = sale_price))+
+  geom_boxplot(outlier.alpha = 0.3)+
+  scale_y_continuous(labels = dollar_format())
+```
+
+Identificar o IQR: Intervalo Interquartil
+
+```{r}
+Q1 <- quantile(ames_clean$sale_price, 0.25)
+Q3 <- quantile(ames_clean$sale_price, 0.75)
+IQR <- Q3 - Q1
+LI <- Q1 - 1.5 * IQR
+LS <- Q3 + 1.5 * IQR
+```
+
+```{r}
+# Quantas casas sao muito caras? (outliers)
+ames_clean |>
+  filter(sale_price > LS) |>
+  nrow()
+```
+
+```{r}
+# Quantias casas sao muito baratas? (outliers)
+ames_clean |>
+  filter(sale_price < LI) |>
+  nrow()
+```
+
+## Preço por área
+
+```{r}
+ames_clean |>
+  ggplot(aes(x = gr_liv_area, y = sale_price)) + 
+  geom_point(data = filter(ames_clean, gr_liv_area <= 4000), alpha = 0.3, size = 1.5)+
+  geom_point(data = filter(ames_clean, gr_liv_area > 4000), size=3.5, shape=18, alpha=0.3)+
+  theme_minimal()
+```
+
+-   Poderiamos remover esses outliers, porque estão muito discrepantes da concentração geral dos dados.
+
+```{r}
+ames_clean <- ames_clean |>
+  filter(gr_liv_area <= 4000)
+```
